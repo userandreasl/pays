@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Musique voyage</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Musique">
+<meta name="theme-color" content="#14111f">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#14111f;--card:#211c33;--line:#30294a;--ink:#f4f1fb;--dim:#a79fc0;--acc:#ff6b4a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);overflow-x:clip}
+header{display:flex;align-items:center;gap:8px;padding:14px 16px 6px}
+h1{font-size:30px;line-height:1.05;margin:0;flex:1}
+button{font:inherit;color:inherit;background:var(--card);border:0;border-radius:12px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc)}
+button.acc{background:var(--acc);color:#1a0d08;font-weight:600}
+button.ghost{background:none}
+nav{display:flex;gap:8px;overflow-x:auto;padding:8px 16px;scrollbar-width:none}
+nav button{flex:none;border-radius:22px}
+nav button.on{background:var(--ink);color:var(--bg);font-weight:600}
+main{padding:4px 16px calc(190px + env(safe-area-inset-bottom))}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);min-height:56px}
+li .t{flex:1;padding:8px 4px;cursor:pointer;overflow:hidden}
+li .t b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+li .t small{color:var(--dim);font-size:13px}
+li.cur .t b{color:var(--acc)}
+li .n{width:26px;text-align:right;color:var(--dim);font-size:13px;flex:none}
+li button{background:none;color:var(--dim);padding:0 8px;flex:none}
+.empty{color:var(--dim);text-align:center;padding:48px 16px}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+#player{position:fixed;left:0;right:0;bottom:0;background:#1b1629ee;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+#now{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sub{color:var(--dim);font-size:13px}
+#seek{width:100%;accent-color:var(--acc);margin:6px 0 0}
+.times{display:flex;justify-content:space-between;color:var(--dim);font-size:12px}
+.ctl{display:flex;justify-content:center;align-items:center;gap:14px}
+.ctl button{background:none;font-size:22px}
+#pp{background:var(--acc);color:#1a0d08;width:60px;height:60px;border-radius:50%;font-size:24px}
+.ctl .on{color:var(--acc)}
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:18px;width:min(92vw,460px);padding:18px;max-height:80vh}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 12px;font-size:20px}
+dialog input[type=text]{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+dialog ul{max-height:50vh;overflow:auto}
+dialog label{display:flex;gap:10px;align-items:center;min-height:48px;border-bottom:1px solid var(--line)}
+dialog label input{width:22px;height:22px;accent-color:var(--acc)}
+#toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;display:none;z-index:9}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<header><h1>Musique</h1><button class="acc" id="imp">+ Importer</button></header>
+<nav id="tabs"></nav>
+<main><div class="bar" id="bar"></div><ul id="list"></ul><div class="empty" id="empty" hidden></div></main>
+
+<div id="player">
+  <div id="now">Rien en lecture</div><div id="sub">Touchez un morceau pour lancer</div>
+  <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
+  <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+  <div class="ctl">
+    <button id="shuf" aria-label="Aléatoire" title="Aléatoire">⤮</button>
+    <button id="prev" aria-label="Précédent">⏮</button>
+    <button id="pp" aria-label="Lecture">▶</button>
+    <button id="next" aria-label="Suivant">⏭</button>
+    <button id="rep" aria-label="Répéter" title="Répéter la playlist">↻</button>
+  </div>
+</div>
+<audio id="au" preload="auto" playsinline></audio>
+<input type="file" id="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple>
+<div id="toast"></div>
+
+<dialog id="dlg"></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=s=>!isFinite(s)?'0:00':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const mb=b=>(b/1048576).toFixed(1)+' Mo';
+const au=$('au');
+
+// ---------- IndexedDB ----------
+let db;
+const open=()=>new Promise((ok,ko)=>{const r=indexedDB.open('musique-voyage',1);
+  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('meta',{keyPath:'id'});d.createObjectStore('blobs');d.createObjectStore('lists',{keyPath:'id'})};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+const tx=(st,mode,fn)=>new Promise((ok,ko)=>{const t=db.transaction(st,mode);const res=fn(t);t.oncomplete=()=>ok(res&&res.result!==undefined?res.result:res);t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error)});
+const all=st=>new Promise((ok,ko)=>{const r=db.transaction(st).objectStore(st).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+const getBlob=id=>new Promise((ok,ko)=>{const r=db.transaction('blobs').objectStore('blobs').get(id);r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+
+// ---------- état ----------
+let tracks=[],lists=[],view='all';
+let queue=[],qi=-1,shuffle=false,repeat=true,url=null;
+const S=JSON.parse(localStorage.getItem('mv-state')||'{}');
+shuffle=!!S.shuffle;repeat=S.repeat!==false;
+const save=()=>localStorage.setItem('mv-state',JSON.stringify({shuffle,repeat,view,queue,qi,src:srcView,t:au.currentTime||0}));
+let srcView='all';
+const T=id=>tracks.find(t=>t.id===id);
+const idsOf=v=>v==='all'?tracks.map(t=>t.id):(lists.find(l=>l.id===v)?.ids||[]).filter(T);
+
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)}
+
+// ---------- rendu ----------
+function render(){
+  if(view!=='all'&&!lists.find(l=>l.id===view))view='all';
+  $('tabs').innerHTML=[['all','Tout ('+tracks.length+')'],...lists.map(l=>[l.id,l.name+' ('+idsOf(l.id).length+')'])]
+    .map(([id,n])=>`<button data-v="${esc(id)}" class="${id===view?'on':''}">${esc(n)}</button>`).join('')+`<button data-new>+ Playlist</button>`;
+  const ids=idsOf(view),L=view==='all'?null:lists.find(l=>l.id===view);
+  const playing=queue[qi];
+  $('bar').innerHTML=(ids.length?`<button class="acc" data-a="playall">▶ Tout lire</button>`:'')+
+    (L?`<button data-a="add">+ Ajouter des morceaux</button><button data-a="ren">Renommer</button><button data-a="del">Supprimer</button>`:'');
+  $('list').innerHTML=ids.map((id,i)=>{const t=T(id);return `<li class="${id===playing&&srcView===view?'cur':''}" data-i="${i}">
+    <span class="n">${i+1}</span><span class="t" data-play="${i}"><b>${esc(t.name)}</b><small>${mb(t.size)}</small></span>
+    ${L?`<button data-up="${i}" aria-label="Monter">▲</button><button data-dn="${i}" aria-label="Descendre">▼</button><button data-rm="${i}" aria-label="Retirer">✕</button>`
+       :`<button data-addto="${esc(id)}" aria-label="Ajouter à une playlist">＋</button><button data-trash="${esc(id)}" aria-label="Supprimer">🗑</button>`}</li>`}).join('');
+  const e=$('empty');e.hidden=!!ids.length;
+  e.innerHTML=view==='all'?'<b>Aucune musique</b>Touchez « Importer » et choisissez vos fichiers dans l’app Fichiers (iCloud Drive, Sur mon iPhone…).'
+    :'<b>Playlist vide</b>Touchez « Ajouter des morceaux ».';
+  $('shuf').classList.toggle('on',shuffle);$('rep').classList.toggle('on',repeat);
+}
+
+// ---------- import ----------
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  let n=0;
+  for(const f of files){
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    const m={id,name:f.name.replace(/\.[^.]+$/,''),size:f.size,type:f.type||'audio/mpeg',added:Date.now()};
+    toast(`Import ${++n}/${files.length}…`);
+    try{await tx(['meta','blobs'],'readwrite',t=>{t.objectStore('meta').put(m);t.objectStore('blobs').put(f.slice(0,f.size,m.type),id)});
+      tracks.push(m);
+      if(view!=='all'){const L=lists.find(l=>l.id===view);L.ids.push(id);await tx('lists','readwrite',t=>t.objectStore('lists').put(L))}
+    }catch(err){toast('Espace insuffisant ou erreur : '+f.name);break}
+  }
+  render();toast(n+' morceau(x) importé(s)');
+  navigator.storage?.persist?.();
+};
+
+// ---------- lecture ----------
+function playFrom(src,i){
+  srcView=src;let ids=idsOf(src);
+  if(shuffle){const first=ids[i];ids=ids.filter((_,k)=>k!==i).sort(()=>Math.random()-.5);ids.unshift(first);i=0}
+  queue=ids;load(i,true);
+}
+async function load(i,go,at=0){
+  if(!queue.length)return;
+  if(i>=queue.length){if(!repeat){au.pause();return}i=0}
+  if(i<0)i=queue.length-1;
+  qi=i;const t=T(queue[i]);if(!t){queue.splice(i,1);return load(i,go)}
+  const b=await getBlob(t.id);if(url)URL.revokeObjectURL(url);
+  url=URL.createObjectURL(b);au.src=url;
+  if(at)au.addEventListener('loadedmetadata',()=>{au.currentTime=at},{once:true});
+  $('now').textContent=t.name;
+  $('sub').textContent=`${i+1} / ${queue.length} · ${srcView==='all'?'Toute la musique':lists.find(l=>l.id===srcView)?.name||''}`;
+  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t.name,album:$('sub').textContent,artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]});
+  if(go)au.play().catch(()=>{});
+  render();save();
+}
+$('pp').onclick=()=>{if(!au.src){const ids=idsOf(view);if(ids.length)playFrom(view,0);return}au.paused?au.play():au.pause()};
+$('next').onclick=()=>load(qi+1,true);
+$('prev').onclick=()=>au.currentTime>3?au.currentTime=0:load(qi-1,true);
+$('shuf').onclick=()=>{shuffle=!shuffle;render();save();toast(shuffle?'Aléatoire activé':'Ordre de la playlist')};
+$('rep').onclick=()=>{repeat=!repeat;render();save();toast(repeat?'Répétition activée':'Arrêt en fin de playlist')};
+au.onended=()=>load(qi+1,true);
+au.onplay=()=>{$('pp').textContent='❚❚';$('pp').ariaLabel='Pause'};
+au.onpause=()=>{$('pp').textContent='▶';$('pp').ariaLabel='Lecture';save()};
+let seeking=false;
+$('seek').oninput=()=>{seeking=true;$('cur').textContent=fmt($('seek').value/1000*au.duration)};
+$('seek').onchange=()=>{au.currentTime=$('seek').value/1000*au.duration;seeking=false};
+au.ontimeupdate=()=>{if(!seeking){$('seek').value=au.duration?au.currentTime/au.duration*1000:0;$('cur').textContent=fmt(au.currentTime)}$('dur').textContent=fmt(au.duration);
+  if(Math.floor(au.currentTime)%5===0)save()};
+if('mediaSession' in navigator){const ms=navigator.mediaSession;
+  ms.setActionHandler('play',()=>au.play());ms.setActionHandler('pause',()=>au.pause());
+  ms.setActionHandler('nexttrack',()=>load(qi+1,true));ms.setActionHandler('previoustrack',()=>load(qi-1,true));
+  try{ms.setActionHandler('seekto',d=>au.currentTime=d.seekTime)}catch{}}
+
+// ---------- dialogues ----------
+const dlg=$('dlg');
+function ask(title,val=''){return new Promise(ok=>{
+  dlg.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2><input type="text" id="dv" value="${esc(val)}" autocomplete="off"><div class="row"><button value="">Annuler</button><button class="acc" value="ok">OK</button></div></form>`;
+  dlg.onclose=()=>ok(dlg.returnValue==='ok'?$('dv').value.trim():null);dlg.showModal();$('dv').focus()})}
+function confirmD(title){return new Promise(ok=>{
+  dlg.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2><div class="row"><button value="">Annuler</button><button class="acc" value="ok">Confirmer</button></div></form>`;
+  dlg.onclose=()=>ok(dlg.returnValue==='ok');dlg.showModal()})}
+function pick(title,items,checked=[]){return new Promise(ok=>{
+  dlg.innerHTML=`<form method="dialog"><h2>${esc(title)}</h2><ul>${items.map(([id,n])=>`<label><input type="checkbox" value="${esc(id)}" ${checked.includes(id)?'checked':''}>${esc(n)}</label>`).join('')||'<p>Rien à afficher.</p>'}</ul><div class="row"><button value="">Annuler</button><button class="acc" value="ok">Valider</button></div></form>`;
+  dlg.onclose=()=>ok(dlg.returnValue==='ok'?[...dlg.querySelectorAll('input:checked')].map(c=>c.value):null);dlg.showModal()})}
+const putList=L=>tx('lists','readwrite',t=>t.objectStore('lists').put(L));
+
+// ---------- clics ----------
+$('tabs').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.new!==undefined){const n=await ask('Nouvelle playlist');if(!n)return;
+    const L={id:'p'+Date.now().toString(36),name:n,ids:[]};lists.push(L);await putList(L);view=L.id;render();
+    const ids=await pick('Ajouter des morceaux',tracks.map(t=>[t.id,t.name]));if(ids?.length){L.ids.push(...ids);await putList(L)}render();return}
+  view=b.dataset.v;render();save()};
+$('bar').onclick=async e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;const L=lists.find(l=>l.id===view);
+  if(a==='playall')playFrom(view,0);
+  if(a==='add'){const ids=await pick('Ajouter à « '+L.name+' »',tracks.filter(t=>!L.ids.includes(t.id)).map(t=>[t.id,t.name]));if(ids?.length){L.ids.push(...ids);await putList(L);render()}}
+  if(a==='ren'){const n=await ask('Renommer',L.name);if(n){L.name=n;await putList(L);render()}}
+  if(a==='del'&&await confirmD('Supprimer la playlist « '+L.name+' » ? (les morceaux restent)')){lists=lists.filter(l=>l!==L);await tx('lists','readwrite',t=>t.objectStore('lists').delete(L.id));view='all';render()}};
+$('list').onclick=async e=>{const el=e.target.closest('[data-play],button');if(!el)return;const d=el.dataset,L=lists.find(l=>l.id===view);
+  if(d.play!==undefined)return playFrom(view,+d.play);
+  if(L&&(d.up||d.dn||d.rm)){const ids=idsOf(view);let i=+(d.up??d.dn??d.rm);
+    if(d.up&&i>0)[ids[i-1],ids[i]]=[ids[i],ids[i-1]];
+    else if(d.dn&&i<ids.length-1)[ids[i+1],ids[i]]=[ids[i],ids[i+1]];
+    else if(d.rm)ids.splice(i,1);
+    L.ids=ids;await putList(L);render();return}
+  if(d.addto){if(!lists.length){toast('Créez d’abord une playlist (+ Playlist)');return}
+    const sel=await pick('Ajouter aux playlists',lists.map(l=>[l.id,l.name]),lists.filter(l=>l.ids.includes(d.addto)).map(l=>l.id));if(!sel)return;
+    for(const l of lists){const has=l.ids.includes(d.addto),want=sel.includes(l.id);if(has!==want){want?l.ids.push(d.addto):l.ids=l.ids.filter(x=>x!==d.addto);await putList(l)}}
+    render();toast('Playlists mises à jour');return}
+  if(d.trash){const t=T(d.trash);if(!await confirmD('Supprimer « '+t.name+' » de l’iPhone ?'))return;
+    await tx(['meta','blobs'],'readwrite',x=>{x.objectStore('meta').delete(t.id);x.objectStore('blobs').delete(t.id)});
+    tracks=tracks.filter(x=>x!==t);for(const l of lists)if(l.ids.includes(t.id)){l.ids=l.ids.filter(x=>x!==t.id);await putList(l)}
+    render()}};
+
+// ---------- démarrage ----------
+(async()=>{
+  try{db=await open();tracks=(await all('meta')).sort((a,b)=>a.added-b.added);lists=(await all('lists')).sort((a,b)=>a.id<b.id?-1:1)}
+  catch(e){$('empty').hidden=false;$('empty').innerHTML='<b>Stockage indisponible</b>Ouvrez l’app dans Safari (pas en navigation privée).';return}
+  view=S.view||'all';render();
+  if(S.queue?.length){srcView=S.src||'all';queue=S.queue.filter(T);if(queue.length)load(Math.min(S.qi||0,queue.length-1),false,S.t||0)}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>
